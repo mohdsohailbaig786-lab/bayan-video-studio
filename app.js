@@ -5,12 +5,6 @@ const audio=$('audio'),canvas=$('stage'),g=canvas.getContext('2d'), settings=['r
 const palettes={emerald:['#062b25','#edfff0','#9aefb7'],navy:['#0b1936','#ffedba','#e4bd60'],cream:['#ede7d6','#173c31','#9c6a22'],sky:['#0d354f','#edfaff','#74dbff']};
 function status(s,p){$('status').textContent=s;if(p!==undefined)$('progress').value=p}
 function error(e){status('Masla: '+(e.message||e));console.warn(e)}
-const $=id=>document.getElementById(id), names=["Word pop","Slide-up","Slide-in side","Typewriter reveal","Karaoke highlight","Scale emphasis punch","Rotate-in","Fade + blur-in","Bounce drop","Elastic stretch","Zoom punch","Wave float","Color sweep","Underline draw","Neon glow pulse","Letter cascade stagger","Glitch / shake subtle","Split reveal","Spiral / swirl-in","Noor glow reveal"];
-let words=[],style=0,worker=null,cancelled=false,running=false,url='',rec=null,micStream=null,previewing=false,base=0,start=0,exporting=false,recorder=null,ctxAudio=null,source=null,proc=null,currentJob=null;
-const audio=$('audio'),canvas=$('stage'),g=canvas.getContext('2d'), settings=['ratio','quality','words','chars','theme','color','bg','noor','dual','model','language'];
-const palettes={emerald:['#062b25','#edfff0','#9aefb7'],navy:['#0b1936','#ffedba','#e4bd60'],cream:['#ede7d6','#173c31','#9c6a22'],sky:['#0d354f','#edfaff','#74dbff']};
-function status(s,p){$('status').textContent=s;if(p!==undefined)$('progress').value=p}
-function error(e){status('Masla: '+(e.message||e));console.warn(e)}
 function config(){return Object.fromEntries(settings.map(k=>[k,$(k).type==='checkbox'?$(k).checked:$(k).value]))}
 function put(c){for(const k of settings)if(c[k]!==undefined)$(k)[$(k).type==='checkbox'?'checked':'value']=c[k]}
 try{put(JSON.parse(localStorage.getItem('kc-settings-v1')||'{}'))}catch{}
