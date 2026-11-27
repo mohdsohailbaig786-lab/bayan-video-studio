@@ -5,6 +5,12 @@ const audio=$('audio'),canvas=$('stage'),g=canvas.getContext('2d'), settings=['r
 const palettes={emerald:['#062b25','#edfff0','#9aefb7'],navy:['#0b1936','#ffedba','#e4bd60'],cream:['#ede7d6','#173c31','#9c6a22'],sky:['#0d354f','#edfaff','#74dbff']};
 function status(s,p){$('status').textContent=s;if(p!==undefined)$('progress').value=p}
 function error(e){status('Masla: '+(e.message||e));console.warn(e)}
+const $=id=>document.getElementById(id), names=["Word pop","Slide-up","Slide-in side","Typewriter reveal","Karaoke highlight","Scale emphasis punch","Rotate-in","Fade + blur-in","Bounce drop","Elastic stretch","Zoom punch","Wave float","Color sweep","Underline draw","Neon glow pulse","Letter cascade stagger","Glitch / shake subtle","Split reveal","Spiral / swirl-in","Noor glow reveal"];
+let words=[],style=0,worker=null,cancelled=false,running=false,url='',rec=null,micStream=null,previewing=false,base=0,start=0,exporting=false,recorder=null,ctxAudio=null,source=null,proc=null,currentJob=null;
+const audio=$('audio'),canvas=$('stage'),g=canvas.getContext('2d'), settings=['ratio','quality','words','chars','theme','color','bg','noor','dual','model','language'];
+const palettes={emerald:['#062b25','#edfff0','#9aefb7'],navy:['#0b1936','#ffedba','#e4bd60'],cream:['#ede7d6','#173c31','#9c6a22'],sky:['#0d354f','#edfaff','#74dbff']};
+function status(s,p){$('status').textContent=s;if(p!==undefined)$('progress').value=p}
+function error(e){status('Masla: '+(e.message||e));console.warn(e)}
 function config(){return Object.fromEntries(settings.map(k=>[k,$(k).type==='checkbox'?$(k).checked:$(k).value]))}
 function put(c){for(const k of settings)if(c[k]!==undefined)$(k)[$(k).type==='checkbox'?'checked':'value']=c[k]}
 try{put(JSON.parse(localStorage.getItem('kc-settings-v1')||'{}'))}catch{}
@@ -17,7 +23,7 @@ function syncText(){$('transcript').value=words.map(w=>w.start.toFixed(2)+' '+w.
 $('apply').onclick=()=>{try{parse()}catch(e){error(e)}};parse();
 function loadAudio(blob){audioBlob=blob;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);audio.src=url;audio.load()}
 $('file').onchange=()=>{if($('file').files[0])loadAudio($('file').files[0])};audio.onloadedmetadata=()=>{$('duration').textContent='Duration: '+audio.duration.toFixed(2)+' s'};
-$('mic').onclick=async()=>{try{micStream=await navigator.mediaDevices.getUserMedia({audio:true});let chunks=[];rec=new MediaRecorder(micStream);rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{loadAudio(new Blob(chunks,{type:rec.mimeType}));micStream.getTracks().forEach(t=>t.stop());$('mic').disabled=false;$('stopMic').disabled=true};rec.start(1000);$('mic').disabled=true;$('stopMic').disabled=false;status('Mic recording… short clip rakhein (recording RAM mein hai).')}catch(e){error(e)}};
+$('mic').onclick=async()=>{try{micStream=await navigator.mediaDevices.getUserMedia({audio:true});let chunks=[],file=null,writer=null,writes=Promise.resolve(),pending=0;try{const dir=await navigator.storage.getDirectory();file=await dir.getFileHandle('kc-microphone.tmp',{create:true});writer=await file.createWritable()}catch{}rec=new MediaRecorder(micStream);const began=Date.now();let timer=setInterval(()=>{status('Mic recording · '+Math.floor((Date.now()-began)/1000)+' s'+(writer?' · disk streaming':' · RAM: max 60s'));if(!writer&&Date.now()-began>60000&&rec.state==='recording')rec.stop()},1000);rec.ondataavailable=e=>{if(!e.data.size)return;if(writer){pending+=e.data.size;if(pending>8*1048576&&rec.state==='recording')rec.stop();writes=writes.then(()=>writer.write(e.data)).then(()=>{pending-=e.data.size})}else chunks.push(e.data)};rec.onstop=async()=>{clearInterval(timer);micStream.getTracks().forEach(t=>t.stop());try{await writes;await writer?.close();loadAudio(file?await file.getFile():new Blob(chunks,{type:rec.mimeType}));status('Recording tayyar.')}catch(e){error(e)}$('mic').disabled=false;$('stopMic').disabled=true};rec.start(1000);$('mic').disabled=true;$('stopMic').disabled=false;status('Mic recording…')}catch(e){error(e)}};
 $('stopMic').onclick=()=>{if(rec?.state==='recording')rec.stop()};
 function download(blob,name){let u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000)}
 $('save').onclick=()=>download(new Blob([JSON.stringify({version:1,words,roman:$('roman').value,style,settings:config()},null,2)],{type:'application/json'}),'kinetic-project.json');
@@ -44,7 +50,7 @@ function paint(c,w,h,t,kind=style,mini=false){let pal=palettes[$('theme').value]
  if($('noor').checked){c.save();c.globalAlpha=.15;c.fillStyle=accent;c.filter='blur(20px)';c.beginPath();c.ellipse(w/2,h/2,w*.35,h*.13,0,0,7);c.fill();c.restore()}
  ids.forEach((i,j)=>{let width=widths[j],xx=x+(rtl?-width/2:width/2);x+=rtl?-width:width;let p=(t-arr[i].start)/.5;drawWord(c,arr[i].text,xx,h*(dual?.40:.5),size,p,kind,fg,accent,t,t>=arr[i].start);if(dual&&roman[i])drawWord(c,roman[i],xx,h*.67,size*.62,(t-arr[i].start-.14)/.5,kind,fg,accent,t,t>=arr[i].start+.14)})}
 const minis=[];names.forEach((name,i)=>{let b=document.createElement('button');b.className='style';b.setAttribute('aria-label',name);let c=document.createElement('canvas');c.width=220;c.height=80;b.append(c,document.createTextNode((i+1)+'. '+name));b.onclick=()=>{style=i;mark()};$('styles').append(b);minis.push(c)});function mark(){[...$('styles').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===style))}mark();
-function frame(ts){let t=exporting?audio.currentTime:previewing?(audio.src&&!audio.paused?audio.currentTime:(ts-start)/1000+base):base;if(!offlineExport)paint(g,canvas.width,canvas.height,t);$('clock').textContent=t.toFixed(2)+' s';if(!exporting)minis.forEach((c,i)=>paint(c.getContext('2d'),220,80,(ts/1000)%2.6,i,true));if(previewing&&t>(words.at(-1)?.end||5)+.5){previewing=false;audio.pause();base=0}requestAnimationFrame(frame)}requestAnimationFrame(frame);
+function frame(ts){let t=exporting?(offlineExport?base:audio.currentTime):previewing?(audio.src&&!audio.paused?audio.currentTime:(ts-start)/1000+base):base;if(!offlineExport)paint(g,canvas.width,canvas.height,t);$('clock').textContent=t.toFixed(2)+' s';if(!exporting)minis.forEach((c,i)=>paint(c.getContext('2d'),220,80,(ts/1000)%2.6,i,true));if(previewing&&t>(words.at(-1)?.end||5)+.5){previewing=false;audio.pause();base=0}requestAnimationFrame(frame)}requestAnimationFrame(frame);
 $('preview').onclick=async()=>{try{parse();base=0;start=performance.now();previewing=true;if(audio.src){audio.currentTime=0;await audio.play()}}catch(e){error(e)}};$('pause').onclick=()=>{previewing=false;base=audio.currentTime||0;audio.pause()};
 async function graph(){if(!ctxAudio){ctxAudio=new AudioContext();source=ctxAudio.createMediaElementSource(audio);source.connect(ctxAudio.destination)}await ctxAudio.resume()}
 function makeWorker(){worker=new Worker('worker.js',{type:'module'});worker.onmessage=e=>{let m=e.data;if(m.type==='progress')status(m.text,m.progress);else if(currentJob){let j=currentJob;currentJob=null;m.error?j.reject(Error(m.error)):j.resolve(m)}};worker.onerror=e=>{if(currentJob){currentJob.reject(Error(e.message));currentJob=null}}}
@@ -60,6 +66,8 @@ async function recordExport(){if(running||exporting)return;let lock;try{parse();
  }catch(e){error(e)}finally{exporting=false;$('export').disabled=false;await lock?.release()}};
 
 let activeOutput=null,audioBlob=null,offlineExport=false;
+function busyUI(){const busy=running||exporting;['file','mic','recognize','apply','align','project','preview','ratio','quality','words','chars','theme','color','bg','dual','noor'].forEach(k=>$(k).disabled=busy);document.querySelectorAll('.style').forEach(b=>b.disabled=busy)}
+setInterval(busyUI,250);
 async function webCodecsExport(){
  if(!window.VideoEncoder||!window.AudioEncoder||!audioBlob)return false;
  const M=await import('./mediabunny.mjs');
