@@ -1,6 +1,6 @@
 # Bayan Video Studio
 
-Text-only Urdu bayan video studio for Fikr_e_Akhirat_77. No images, photos or depictions of people.
+Text-only Urdu bayan video studio for Fikr_e_Akhirat_77. Respectful text-first videos; optional JPG/PNG backgrounds. Do not use human figures.
 
 Live: https://mohdsohailbaig786-lab.github.io/bayan-video-studio/
 
@@ -20,3 +20,13 @@ PWA cache bayan-video-studio-v1 stores application shell, vendored embedded Urdu
 
 ## Attribution
 Adapted from the owner's kinetic-captions app, including explicit WhisperForConditionalGeneration loader fix, streaming recognition and export. Vendored fonts are data URLs inside fonts.css, copied without changes. Dependencies and font terms remain in THIRD_PARTY_LICENSES.txt. No new external libraries.
+
+
+## v2.0 — long-audio recovery and image backgrounds
+- IndexedDB stores timed words and range progress after every completed 15-second ASR chunk. Reload: reselect the exact audio, same model/language, then use the Roman Urdu resume button. SHA-256 verifies the audio. Browser storage can be cleared/evicted; save project backups.
+- Tukra mode replaces only the chosen source-time interval, preserving other transcript entries at absolute times.
+- Decode once at 16 kHz, mix mono in place, transfer one small chunk at a time; recycle the model worker every chunk to bound accumulated runtime memory. Device RAM limits still apply; a 32-minute Small run requires testing.
+- Tasveer (Image): HTTPS/CORS direct URL or JPG/PNG upload, aspect-cover fit and 30% black overlay in the shared preview/export painter. URL is saved in project settings; uploaded files must be reselected.
+- App v2 and scope-specific PWA caches prevent the temporary deployment from deleting production caches.
+
+- Project save (.txt) exports the identical JSON schema with a text MIME type; Project kholein accepts either extension.
