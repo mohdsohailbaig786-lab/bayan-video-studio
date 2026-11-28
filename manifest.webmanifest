@@ -1,1 +1,17 @@
-{"name":"Kinetic Captions","short_name":"Kinetic","start_url":"./","scope":"./","display":"standalone","background_color":"#061b18","theme_color":"#062b25","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}
+{
+  "name": "Bayan Video Studio",
+  "short_name": "Bayan Studio",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#061b18",
+  "theme_color": "#062b25",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
